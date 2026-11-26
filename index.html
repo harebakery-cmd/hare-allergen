@@ -588,6 +588,8 @@
     .manage-search-controls{display:flex;gap:8px;align-items:center}
     .manage-search-controls .search-input{flex:1;min-width:0;height:44px}
     .manage-search-controls .btn{min-height:44px;flex-shrink:0;padding:8px 12px}
+    .manage-category-filter{display:grid;grid-template-columns:auto minmax(160px,260px);gap:10px;align-items:center}
+    .manage-category-filter .form-select{height:44px}
     .manage-search-count{font-size:12px;color:#737373}
     .manage-table td.manage-search-empty{text-align:center;padding:32px 16px;color:#737373;white-space:normal}
     .manage-table th,.manage-table td{padding-left:9px;padding-right:9px}
@@ -596,6 +598,7 @@
     .manage-store-chip .store-dot{width:9px;height:9px;box-shadow:none}
     .manage-store-empty{font-size:11px;color:#737373}
     @media(max-width:760px){
+      .manage-category-filter{grid-template-columns:1fr;gap:6px}
       .manage-table td:nth-child(4){display:block;overflow-wrap:anywhere}
       .manage-table td:nth-child(4)::before{display:block;margin-bottom:5px}
       .manage-store-list{max-width:100%}
@@ -5683,6 +5686,7 @@ function App() {
   const [manageSortOrder, setManageSortOrder] = useState("asc"); // asc=ㄱ→ㅎ, desc=ㅎ→ㄱ
   const [manageSortBy, setManageSortBy] = useState("category");
   const [manageSearch, setManageSearch] = useState("");
+  const [manageCategory, setManageCategory] = useState("전체");
   const [importing, setImporting] = useState(false);
   const importInputRef = useRef(null);
   const [hideZeroAllergen, setHideZeroAllergen] = useState(false); // 통계에서 0건 숨김
@@ -5807,6 +5811,7 @@ function App() {
     const normalizeQuery = value => String(value || "").normalize("NFKC").toLocaleLowerCase("ko").replace(/\s+/g, "");
     const query = normalizeQuery(manageSearch);
     return [...products].filter(p => (manageShowHidden || !p._hidden) &&
+      (manageCategory === "전체" || (manageCategory === "미분류" ? !String(p["카테고리"] || "").trim() : String(p["카테고리"] || "").trim() === manageCategory)) &&
       (!query || [p["제품이름"], p["카테고리"]].some(value => normalizeQuery(value).includes(query)))).sort((a, b) => {
       const aName = String(a["제품이름"] || "");
       const bName = String(b["제품이름"] || "");
@@ -5821,7 +5826,7 @@ function App() {
       const compared = aName.localeCompare(bName, "ko");
       return manageSortOrder === "asc" ? compared : -compared;
     });
-  }, [products, manageShowHidden, manageSearch, manageSortOrder, manageSortBy, allCategories]);
+  }, [products, manageShowHidden, manageSearch, manageSortOrder, manageSortBy, allCategories, manageCategory]);
   const filteredProducts = useMemo(() => sortedProducts.filter(p => {
     if (p._hidden) return false; // 숨김 품목 제외
     const storeNames = getProductStoreNames(p);
@@ -6582,7 +6587,15 @@ function App() {
   }), /*#__PURE__*/React.createElement("button", {
     type: "button", className: "btn btn-secondary", disabled: !manageSearch,
     onClick: () => setManageSearch("")
-  }, "검색 초기화")), /*#__PURE__*/React.createElement("p", {
+  }, "검색 초기화")), /*#__PURE__*/React.createElement("div", {
+    className: "manage-category-filter"
+  }, /*#__PURE__*/React.createElement("label", {
+    className: "form-label", htmlFor: "manage-category-select"
+  }, "카테고리별 보기"), /*#__PURE__*/React.createElement("select", {
+    id: "manage-category-select", className: "form-select", value: manageCategory,
+    onChange: e => setManageCategory(e.target.value), "aria-controls": "manage-product-table"
+  }, allCategories.map(c => /*#__PURE__*/React.createElement("option", { key: c, value: c }, c)),
+  /*#__PURE__*/React.createElement("option", { value: "미분류" }, "미분류"))), /*#__PURE__*/React.createElement("p", {
     className: "manage-search-count", role: "status", "aria-live": "polite"
   }, "표시 ", managedProducts.length, "종 / 전체 ", products.length, "종")), /*#__PURE__*/React.createElement("div", {
     className: "manage-filters"
@@ -6661,7 +6674,7 @@ function App() {
     }
   }, "\uAD00\uB9AC"))), /*#__PURE__*/React.createElement("tbody", null, managedProducts.length === 0 && React.createElement("tr", null,
     React.createElement("td", { colSpan: 8, className: "manage-search-empty" },
-      manageSearch.trim() ? "검색 결과가 없습니다. 다른 제품명이나 카테고리로 검색해 주세요." : "표시할 제품이 없습니다.")), managedProducts.map(p => {
+      (manageSearch.trim() || manageCategory !== "전체") ? "선택한 조건에 해당하는 제품이 없습니다." : "표시할 제품이 없습니다.")), managedProducts.map(p => {
     const al = getProductAllergens(p);
     return /*#__PURE__*/React.createElement("tr", {
       key: p._id,
