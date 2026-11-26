@@ -630,31 +630,48 @@
     .allergen-toggle.off{background:#f4f4f4;border-color:#bdbdbd;color:#404040}
     .allergen-toggle.on{background:#eaf2ff;border-color:#2563eb;color:#1e40af}
     .allergen-toggle-mark{display:inline-grid;place-items:center;flex:0 0 18px;width:18px;height:18px;border:1.5px solid currentColor;border-radius:4px;font-size:12px;font-weight:800;line-height:1}
-    .save-review-overlay{z-index:140}
-    .save-review-modal{max-width:650px;max-height:min(88vh,760px);overflow-y:auto}
-    .save-review-intro{margin:-8px 0 18px;color:#525252;font-size:13px;line-height:1.6}
-    .save-review-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:18px}
-    .save-review-info div{min-width:0;padding:10px 12px;background:#f7f7f7;border:1px solid #e5e5e5;border-radius:8px;overflow-wrap:anywhere}
-    .save-review-info dt{font-size:11px;color:#737373;margin-bottom:3px}
-    .save-review-info dd{font-size:13px;font-weight:600;color:#171717}
-    .save-review-stores{display:flex;flex-wrap:wrap;gap:7px;margin-top:2px}
-    .save-review-store{gap:8px;padding:8px 12px;font-size:13px;font-weight:700;white-space:nowrap;cursor:default}
-    .save-review-store .store-dot{width:13px;height:13px;box-shadow:0 0 0 2px var(--forest),0 0 0 3px #fff}
-    .save-review-group{padding:14px;border:1px solid #d4d4d4;border-radius:10px;margin-bottom:10px}
-    .save-review-group.selected{border:2px solid #2563eb;background:#eff6ff;padding:16px}
-    .save-review-group.unselected{border-color:#d4d4d4;background:#fafafa}
-    .save-review-group h3{font-size:14px;margin-bottom:10px;color:#171717}
-    .save-review-group.selected h3{font-size:16px;color:#1e40af;margin-bottom:12px}
-    .save-review-chips{display:flex;flex-wrap:wrap;gap:6px}
-    .save-review-chip{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border-radius:6px;font-size:12px;font-weight:700}
-    .save-review-group.selected .save-review-chip{color:#fff;background:#1e40af;border:1px solid #1e40af;font-size:14px;padding:7px 11px}
+    .save-review-overlay{z-index:140;background:rgba(18,18,18,.7);padding:12px}
+    .save-review-modal{width:min(760px,100%);max-width:760px;max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;padding:18px 20px}
+    .save-review-modal .modal-header{margin-bottom:8px;align-items:center}
+    .save-review-modal .modal-title{font-size:20px}
+    .save-review-modal .close-btn{width:32px;height:32px;flex-basis:32px}
+    .save-review-intro{margin:0 0 10px;color:#525252;font-size:12px;line-height:1.4}
+    .save-review-info{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
+    .save-review-info div{min-width:0;padding:7px 9px;background:#f7f7f7;border:1px solid #e5e5e5;border-radius:7px;overflow-wrap:anywhere}
+    .save-review-info dt{font-size:10px;color:#737373;margin-bottom:2px}
+    .save-review-info dd{font-size:12px;font-weight:600;color:#171717;line-height:1.35}
+    .save-review-stores{display:block}
+    .save-review-group{padding:9px 10px;border:1px solid #d4d4d4;border-radius:8px;margin-bottom:7px}
+    .save-review-group.selected{border:1.5px solid #2563eb;background:#eff6ff;padding:9px 10px}
+    .save-review-group.unselected{background:#fafafa}
+    .save-review-group h3,.save-review-group.selected h3{font-size:12px;margin-bottom:6px;color:#171717}
+    .save-review-group.selected h3{color:#1e40af}
+    .save-review-chips{display:flex;flex-wrap:wrap;gap:4px}
+    .save-review-chip{display:inline-flex;align-items:center;gap:3px;padding:3px 6px;border-radius:5px;font-size:11px;font-weight:700;line-height:1.2}
+    .save-review-group.selected .save-review-chip{color:#fff;background:#1e40af;border:1px solid #1e40af;font-size:11px;padding:3px 6px}
     .save-review-group.unselected .save-review-chip{color:#404040;background:#fff;border:1px solid #c6c6c6}
-    .save-review-none{font-size:13px;font-weight:700;color:#9f1239}
-    .save-review-warning{padding:11px 12px;border-radius:8px;background:#fff7ed;color:#9a3412;font-size:12px;font-weight:700;line-height:1.55}
-    .save-review-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+    .save-review-none{font-size:11px;font-weight:700;color:#9f1239}
+    .save-review-warning{padding:7px 9px;border-radius:7px;background:#fff7ed;color:#9a3412;font-size:11px;font-weight:700;line-height:1.35}
+    .save-review-actions{display:flex;gap:7px;justify-content:flex-end;margin-top:9px}
+    .save-review-actions .btn{padding:8px 14px;font-size:12px}
     @media(max-width:600px){
-      .save-review-info{grid-template-columns:1fr}
-      .save-review-actions .btn{flex:1;padding:10px 12px}
+      .save-review-overlay{align-items:center;padding:8px}
+      .save-review-modal{width:100%;max-height:calc(100dvh - 16px);border-radius:12px;padding:12px}
+      .save-review-modal .modal-header{margin-bottom:5px}
+      .save-review-modal .modal-title{font-size:18px}
+      .save-review-intro{font-size:11px;margin-bottom:7px}
+      .save-review-info{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-bottom:7px}
+      .save-review-info div{padding:5px 7px}
+      .save-review-info .save-review-store-field{grid-column:auto!important}
+      .save-review-info dt{font-size:9px}
+      .save-review-info dd{font-size:11px}
+      .save-review-group,.save-review-group.selected{padding:7px;margin-bottom:5px}
+      .save-review-group h3,.save-review-group.selected h3{font-size:11px;margin-bottom:4px}
+      .save-review-chips{gap:3px}
+      .save-review-chip,.save-review-group.selected .save-review-chip{font-size:10px;padding:2px 4px}
+      .save-review-warning{font-size:10px;padding:6px 7px}
+      .save-review-actions{margin-top:7px}
+      .save-review-actions .btn{flex:1;padding:8px 6px;font-size:11px}
     }
 </style>
 </head>
@@ -6210,9 +6227,7 @@ function App() {
       /*#__PURE__*/React.createElement("dt", null, "판매 점포"),
       /*#__PURE__*/React.createElement("dd", { className: "save-review-stores" },
         getProductStoreNames(formData).length
-          ? getProductStoreNames(formData).map(name => /*#__PURE__*/React.createElement("span", { key: name, className: "store-choice on save-review-store" },
-              /*#__PURE__*/React.createElement("i", { className: "store-dot", style: { "--store-color": getStoreMeta(name).color }, "aria-hidden": true }),
-              displayStoreName(name)))
+          ? getProductStoreNames(formData).map(displayStoreName).join(" · ")
           : "선택 없음")),
     /*#__PURE__*/React.createElement("div", { style: { gridColumn: "1 / -1" } }, /*#__PURE__*/React.createElement("dt", null, "원산지 1~3순위"), /*#__PURE__*/React.createElement("dd", null, [0, 1, 2].map(i => getOriginText(formData["원산지"], i) || "미입력").join(" / ")))
   ),
