@@ -5796,13 +5796,18 @@ function App() {
     await db.ref("products/" + id).remove();
   };
   const getProductAllergens = p => ALLERGENS.filter(a => p[a] === "Yes");
+  const formatAmount = value => Number(value) > 0 ? Number(value).toLocaleString("ko-KR") + "원" : "";
+  const getStorePrices = p => p["점포별금액"] && typeof p["점포별금액"] === "object" ? p["점포별금액"] : {};
   const renderManagePrice = p => {
-    const single = Number(p["판매금액"]) > 0 ? Number(p["판매금액"]).toLocaleString("ko-KR") + "원" : "";
-    const set = Number(p["세트금액"]) > 0 ? Number(p["세트금액"]).toLocaleString("ko-KR") + "원" : "";
-    if (single && set) return React.createElement("div", { className: "manage-price-pair" },
-      React.createElement("div", null, React.createElement("span", null, "낱개"), single),
-      React.createElement("div", null, React.createElement("span", null, "세트"), set));
-    return single || set || "-";
+    const rows = [];
+    if (formatAmount(p["판매금액"])) rows.push(["기본", formatAmount(p["판매금액"])]);
+    if (formatAmount(p["세트금액"])) rows.push(["세트", formatAmount(p["세트금액"])]);
+    Object.entries(getStorePrices(p)).forEach(([name, amount]) => {
+      if (formatAmount(amount)) rows.push([displayStoreName(name), formatAmount(amount)]);
+    });
+    return rows.length ? React.createElement("div", { className: "manage-price-pair" },
+      rows.map(([label, amount]) => React.createElement("div", { key: label },
+        React.createElement("span", null, label), amount))) : "-";
   };
   const getProductStoreNames = p => {
     const savedNames = Array.isArray(p["판매점포"])
@@ -5878,6 +5883,7 @@ function App() {
       "카테고리": "일반빵",
       "판매금액": 0,
       "세트금액": "",
+      "점포별금액": {},
       "판매점포": [],
       "원산지": [
         { rank: 1, text: "" },
@@ -5918,6 +5924,7 @@ function App() {
     const normalizedFormData = {
       ...formData,
       "세트금액": Number(formData["세트금액"]) > 0 ? Number(formData["세트금액"]) : null,
+      "점포별금액": Object.fromEntries(selectedStoreNames.filter(name => Number(getStorePrices(formData)[name]) > 0).map(name => [name, Number(getStorePrices(formData)[name])])),
       "판매점포": selectedStoreNames
     };
     setSaving(true);
@@ -5943,6 +5950,7 @@ function App() {
   const addStore = async () => {
     const name = newStoreName.trim().replace(/점$/, "");
     if (!name) return;
+    if (/[.#$\[\]\/]/.test(name)) { alert("점포 이름에 . # $ [ ] / 문자를 사용할 수 없습니다."); return; }
     if (stores.some(store => store.name === name)) {
       alert("이미 등록된 점포입니다.");
       return;
@@ -5976,15 +5984,33 @@ function App() {
     if (!entered) return;
     const name = entered.trim().replace(/점$/, "").replace("건양대병원", "건양대");
     if (!name || name === store.name) return;
+    if (/[.#$\[\]\/]/.test(name)) { alert("점포 이름에 . # $ [ ] / 문자를 사용할 수 없습니다."); return; }
     if (stores.some(item => item._id !== store._id && item.name === name)) {
       alert("이미 등록된 점포입니다.");
       return;
     }
-    await db.ref("stores/" + store._id + "/name").set(name);
+    const updates = { ["stores/" + store._id + "/name"]: name };
+    products.forEach(product => {
+      const prices = getStorePrices(product);
+      if ((product["판매점포"] || []).includes(store.name))
+        updates["products/" + product._id + "/판매점포"] = product["판매점포"].map(item => item === store.name ? name : item);
+      if (Object.prototype.hasOwnProperty.call(prices, store.name)) {
+        updates["products/" + product._id + "/점포별금액/" + store.name] = null;
+        updates["products/" + product._id + "/점포별금액/" + name] = prices[store.name];
+      }
+    });
+    await db.ref().update(updates);
   };
   const removeStore = async store => {
     if (!window.confirm(displayStoreName(store.name) + "을 삭제하시겠습니까?")) return;
-    await db.ref("stores/" + store._id).remove();
+    const updates = { ["stores/" + store._id]: null };
+    products.forEach(product => {
+      if ((product["판매점포"] || []).includes(store.name))
+        updates["products/" + product._id + "/판매점포"] = product["판매점포"].filter(item => item !== store.name);
+      if (Object.prototype.hasOwnProperty.call(getStorePrices(product), store.name))
+        updates["products/" + product._id + "/점포별금액/" + store.name] = null;
+    });
+    await db.ref().update(updates);
     if (storeFilter === store.name) setStoreFilter("전체");
   };
   const setStoreColor = (store, color) => db.ref("stores/" + store._id + "/color").set(color);
@@ -5994,7 +6020,10 @@ function App() {
       ...current,
       "판매점포": selected.includes(name)
         ? selected.filter(item => item !== name)
-        : [...selected, name]
+        : [...selected, name],
+      "점포별금액": selected.includes(name)
+        ? Object.fromEntries(Object.entries(getStorePrices(current)).filter(([key]) => key !== name))
+        : getStorePrices(current)
     };
   });
 
@@ -6021,7 +6050,8 @@ function App() {
     setExporting(true);
     try {
       const XLSX = await loadXlsx();
-      const cols = ["제품이름", "카테고리", "판매금액", "세트금액", "가격 구성(자동)", "원산지 1순위", "원산지 2순위", "원산지 3순위", ...ALLERGENS];
+      const storeColumns = stores.map(store => displayStoreName(store.name) + " 금액");
+      const cols = ["제품이름", "카테고리", "판매금액", "세트금액", "가격 구성(자동)", "원산지 1순위", "원산지 2순위", "원산지 3순위", ...ALLERGENS, ...storeColumns];
       const rows = products.map(p => [
         p["제품이름"] || "",
         p["카테고리"] || "",
@@ -6029,7 +6059,8 @@ function App() {
         p["세트금액"] ?? "",
         "",
         ...[0, 1, 2].map(i => getOriginText(p["원산지"], i)),
-        ...ALLERGENS.map(allergen => p[allergen] === "Yes" ? "✓" : "")
+        ...ALLERGENS.map(allergen => p[allergen] === "Yes" ? "✓" : ""),
+        ...stores.map(store => getStorePrices(p)[store.name] ?? "")
       ]);
       const ws = XLSX.utils.aoa_to_sheet([cols, ...rows]);
       for (let row = 2; row <= Math.max(rows.length + 1, 501); row++) {
@@ -6047,6 +6078,7 @@ function App() {
         : column === "카테고리" ? { wch: 28 }
         : column === "판매금액" || column === "세트금액" ? { wch: 14 }
         : column === "가격 구성(자동)" ? { wch: 18 }
+        : storeColumns.includes(column) ? { wch: 17 }
         : column.startsWith("원산지") ? { wch: 30 }
         : { wch: 12 });
       const wb = XLSX.utils.book_new();
@@ -6071,11 +6103,13 @@ function App() {
       const missing = required.filter(name => !headers.includes(name));
       if (missing.length) throw new Error("필수 열이 없습니다: " + missing.join(", "));
       const hasSetPriceColumn = headers.includes("세트금액");
+      const storePriceColumns = stores.filter(store => headers.includes(displayStoreName(store.name) + " 금액"));
       const rawImportRows = rows.map(row => ({
         name: String(row["제품이름"] || "").trim(),
         category: String(row["카테고리"] || "").trim(),
         price: String(row["판매금액"] ?? "").replace(/[₩원,\s]/g, ""),
         setPrice: hasSetPriceColumn ? String(row["세트금액"] ?? "").replace(/[₩원,\s]/g, "") : "",
+        storePrices: Object.fromEntries(storePriceColumns.map(store => [store.name, String(row[displayStoreName(store.name) + " 금액"] ?? "").replace(/[₩원,\s]/g, "")])),
         origins: [1, 2, 3].map(rank => String(row["원산지 " + rank + "순위"] || "").trim()),
         allergens: ALLERGENS.filter(allergen => ["✓", "✔", "√", "yes", "y", "true", "1", "○", "o"].includes(String(row[allergen] ?? "").trim().toLowerCase()))
       })).filter(row => row.name);
@@ -6088,6 +6122,9 @@ function App() {
       }
       if (hasSetPriceColumn && importRows.some(row => row.setPrice !== "" && !Number.isFinite(Number(row.setPrice)))) {
         throw new Error("세트금액에는 숫자만 입력해주세요.");
+      }
+      if (importRows.some(row => Object.values(row.storePrices).some(price => price !== "" && (!Number.isFinite(Number(price)) || Number(price) < 0)))) {
+        throw new Error("점포별 금액에는 0 이상의 숫자만 입력해주세요.");
       }
       const existingByName = new Map(products.map(product => [String(product["제품이름"] || "").trim(), product]));
       const counts = { updated: 0, added: 0 };
@@ -6104,6 +6141,7 @@ function App() {
           "카테고리": row.category,
           "판매금액": row.price === "" ? "" : Number(row.price),
           ...(hasSetPriceColumn ? { "세트금액": Number(row.setPrice) > 0 ? Number(row.setPrice) : null } : {}),
+          "점포별금액": { ...getStorePrices(existing || {}), ...Object.fromEntries(Object.entries(row.storePrices).map(([name, price]) => [name, Number(price) > 0 ? Number(price) : null])) },
           "원산지": originParts.map((text, originIndex) => ({ rank: originIndex + 1, text })),
           ...Object.fromEntries(ALLERGENS.map(allergen => [allergen, allergens.has(allergen) ? "Yes" : "No"]))
         };
@@ -6112,7 +6150,7 @@ function App() {
       });
       const message = "제품정보 " + counts.updated + "종 수정, " + counts.added + "종 추가" +
         (duplicateNames ? "\n같은 제품명 행 " + duplicateNames + "개는 마지막 입력값으로 반영됩니다." : "") +
-        "\n판매 점포와 숨김 설정은 유지됩니다. 세트금액 열이 있다면 빈칸은 기존 세트 금액을 지웁니다. 파일에 없는 제품은 삭제되지 않습니다.\n반영할까요?";
+        "\n판매 점포와 숨김 설정은 유지됩니다. 세트금액과 점포별 금액 열이 있다면 빈칸은 해당 금액을 지웁니다. 파일에 없는 제품은 삭제되지 않습니다.\n반영할까요?";
       if (!window.confirm(message)) return;
       await db.ref("products").update(updates);
       alert("엑셀 반영 완료: " + counts.updated + "종 수정, " + counts.added + "종 추가");
@@ -6223,6 +6261,7 @@ function App() {
     /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("dt", null, "제품이름"), /*#__PURE__*/React.createElement("dd", null, formData["제품이름"].trim())),
     /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("dt", null, "카테고리"), /*#__PURE__*/React.createElement("dd", null, formData["카테고리"] || "미분류")),
     /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("dt", null, "판매금액"), /*#__PURE__*/React.createElement("dd", null, Number(formData["판매금액"]) > 0 ? Number(formData["판매금액"]).toLocaleString("ko-KR") + "원" : "미입력", Number(formData["세트금액"]) > 0 ? " · 세트 " + Number(formData["세트금액"]).toLocaleString("ko-KR") + "원" : "")),
+    /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("dt", null, "점포별 금액"), /*#__PURE__*/React.createElement("dd", null, Object.entries(getStorePrices(formData)).filter(([name, price]) => (formData["판매점포"] || []).includes(name) && Number(price) > 0).map(([name, price]) => displayStoreName(name) + " " + formatAmount(price)).join(" · ") || "없음")),
     /*#__PURE__*/React.createElement("div", { className: "save-review-store-field", style: { gridColumn: "1 / -1" } },
       /*#__PURE__*/React.createElement("dt", null, "판매 점포"),
       /*#__PURE__*/React.createElement("dd", { className: "save-review-stores" },
@@ -7017,7 +7056,25 @@ function App() {
         "--store-color": store.color
       }
     }), displayStoreName(store.name));
-  })), /*#__PURE__*/React.createElement("p", {
+  })), /*#__PURE__*/React.createElement("div", { style: { marginTop: 14, padding: 14, border: "1px solid #e5ded7", borderRadius: 8, background: "#fff" } },
+    /*#__PURE__*/React.createElement("strong", { style: { fontSize: 13 } }, "점포별 금액 (선택)"),
+    /*#__PURE__*/React.createElement("p", { style: { margin: "5px 0 12px", fontSize: 12, color: "var(--text3)" } }, "금액이 다른 점포만 입력하세요. 빈칸인 점포는 기본 낱개 금액을 사용합니다."),
+    stores.filter(store => (formData["판매점포"] || []).includes(store.name)).map(store =>
+      /*#__PURE__*/React.createElement("div", { key: store._id, style: { display: "flex", alignItems: "center", gap: 10, marginBottom: 8 } },
+        /*#__PURE__*/React.createElement("label", { style: { width: 95, fontSize: 13, flexShrink: 0 } }, displayStoreName(store.name)),
+        /*#__PURE__*/React.createElement("input", {
+          className: "form-input", type: "number", min: "0", step: "100",
+          "aria-label": displayStoreName(store.name) + " 별도 금액",
+          value: getStorePrices(formData)[store.name] ?? "",
+          placeholder: "기본 금액 적용",
+          onChange: e => setFormData(current => ({
+            ...current,
+            "점포별금액": { ...getStorePrices(current), [store.name]: e.target.value }
+          }))
+        })
+      )
+    )
+  ), /*#__PURE__*/React.createElement("p", {
     style: {
       margin: "8px 0 0",
       color: "var(--text3)",
