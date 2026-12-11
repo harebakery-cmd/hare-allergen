@@ -7056,8 +7056,16 @@ function App() {
         "--store-color": store.color
       }
     }), displayStoreName(store.name));
-  })), /*#__PURE__*/React.createElement("div", { style: { marginTop: 14, padding: 14, border: "1px solid #e5ded7", borderRadius: 8, background: "#fff" } },
-    /*#__PURE__*/React.createElement("strong", { style: { fontSize: 13 } }, "점포별 금액 (선택)"),
+  })), /*#__PURE__*/React.createElement("details", { style: { marginTop: 14, padding: "12px 14px", border: "1px solid #e5ded7", borderRadius: 8, background: "#fff" } },
+    /*#__PURE__*/React.createElement("summary", { style: { cursor: "pointer", fontSize: 13, fontWeight: 700, lineHeight: 1.6 } },
+      "점포별 금액 (선택)",
+      (() => {
+        const overrides = Object.entries(getStorePrices(formData))
+          .filter(([name, amount]) => (formData["판매점포"] || []).includes(name) && Number(amount) > 0)
+          .map(([name, amount]) => displayStoreName(name) + " " + formatAmount(amount));
+        return overrides.length ? /*#__PURE__*/React.createElement("span", { style: { marginLeft: 8, fontSize: 12, fontWeight: 500, color: "var(--text3)" } }, overrides.join(" · ")) : null;
+      })()
+    ),
     /*#__PURE__*/React.createElement("p", { style: { margin: "5px 0 12px", fontSize: 12, color: "var(--text3)" } }, "금액이 다른 점포만 입력하세요. 빈칸인 점포는 기본 낱개 금액을 사용합니다."),
     stores.filter(store => (formData["판매점포"] || []).includes(store.name)).map(store =>
       /*#__PURE__*/React.createElement("div", { key: store._id, style: { display: "flex", alignItems: "center", gap: 10, marginBottom: 8 } },
