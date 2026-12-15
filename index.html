@@ -286,6 +286,9 @@
     .modal-overlay{background:rgba(10,10,10,.42)}
     .modal{width:min(600px,calc(100vw - 32px));flex:0 0 auto;padding:28px;overscroll-behavior:contain}
     .modal-header{align-items:flex-start;gap:18px;margin-bottom:18px}
+    .product-form-drag-handle{cursor:grab;touch-action:none;user-select:none}
+    .product-form-drag-handle:active{cursor:grabbing}
+    .product-form-drag-handle .close-btn{cursor:pointer}
     .modal-title{font-family:'Inter','Noto Sans KR',sans-serif;font-size:24px;font-weight:600;line-height:1.35;letter-spacing:-.035em}
     .close-btn{width:36px;height:36px;flex:0 0 36px;background:var(--keylime);color:var(--forest);font-size:22px}
     .detail-cat{margin-bottom:18px;border-radius:6px!important;font-size:12px;padding:5px 9px}
@@ -616,9 +619,8 @@
       border:1px solid #d4d4d4;border-radius:10px;background:#171717;color:#fff;
       box-shadow:0 8px 24px rgba(0,0,0,.16);font-size:13px;font-weight:600;
       line-height:1.45;word-break:keep-all;overflow-wrap:anywhere;
-      animation:product-toast-in .2s ease-out both;cursor:grab;touch-action:none;user-select:none
+      animation:product-toast-in .2s ease-out both
     }
-    .product-mini-toast:active{cursor:grabbing}
     .product-mini-toast.error{background:#fff;color:#9f1239;border-color:#fda4af}
     .product-mini-toast-icon{font-size:15px;line-height:1;flex-shrink:0}
     @keyframes product-toast-in{
@@ -5657,42 +5659,6 @@ const displayStoreName = name => {
   if (value === "건양대") return "건양대병원점";
   return value.endsWith("점") ? value : value + "점";
 };
-function DraggableProductToast({ toast, onDragStart, onDragEnd }) {
-  const [position, setPosition] = useState(null);
-  const drag = useRef(null);
-  const clamp = (value, limit) => Math.max(0, Math.min(value, limit));
-  const onPointerDown = event => {
-    if (event.button !== 0) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    drag.current = { id: event.pointerId, offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top, width: rect.width, height: rect.height };
-    setPosition({ x: rect.left, y: rect.top });
-    event.currentTarget.setPointerCapture(event.pointerId);
-    onDragStart();
-  };
-  const onPointerMove = event => {
-    const active = drag.current;
-    if (!active || active.id !== event.pointerId) return;
-    setPosition({
-      x: clamp(event.clientX - active.offsetX, window.innerWidth - active.width),
-      y: clamp(event.clientY - active.offsetY, window.innerHeight - active.height)
-    });
-  };
-  const onPointerEnd = event => {
-    if (!drag.current || drag.current.id !== event.pointerId) return;
-    drag.current = null;
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-    onDragEnd();
-  };
-  return /*#__PURE__*/React.createElement("div", {
-    className: `product-mini-toast ${toast.kind === "error" ? "error" : ""}`,
-    role: toast.kind === "error" ? "alert" : "status",
-    style: position ? { left: position.x, top: position.y, bottom: "auto", transform: "none", animation: "none" } : undefined,
-    onPointerDown, onPointerMove, onPointerUp: onPointerEnd, onPointerCancel: onPointerEnd
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "product-mini-toast-icon",
-    "aria-hidden": true
-  }, toast.kind === "error" ? "!" : "✓"), toast.message);
-}
 function App() {
   const [products, setProducts] = useState([]);
   const [stores, setStores] = useState(DEFAULT_STORE_OPTIONS);
@@ -5714,6 +5680,31 @@ function App() {
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [editProduct, setEditProduct] = useState(null);
   const [showForm, setShowForm] = useState(false);
+  const [formModalOffset, setFormModalOffset] = useState({ x: 0, y: 0 });
+  const formModalDrag = useRef(null);
+  const startFormModalDrag = event => {
+    if (event.button !== 0 || event.target.closest("button")) return;
+    const rect = event.currentTarget.closest(".modal").getBoundingClientRect();
+    formModalDrag.current = {
+      id: event.pointerId, startX: event.clientX, startY: event.clientY,
+      x: formModalOffset.x, y: formModalOffset.y, rect
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const moveFormModalDrag = event => {
+    const drag = formModalDrag.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    const dx = event.clientX - drag.startX, dy = event.clientY - drag.startY;
+    setFormModalOffset({
+      x: Math.max(drag.x - drag.rect.left, Math.min(drag.x + window.innerWidth - drag.rect.right, drag.x + dx)),
+      y: Math.max(drag.y - drag.rect.top, Math.min(drag.y + window.innerHeight - drag.rect.bottom, drag.y + dy))
+    });
+  };
+  const endFormModalDrag = event => {
+    if (formModalDrag.current?.id !== event.pointerId) return;
+    formModalDrag.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+  };
   const [showSaveReview, setShowSaveReview] = useState(false);
   const [formData, setFormData] = useState(null);
   const [sortOrder, setSortOrder] = useState("asc");
@@ -5722,13 +5713,8 @@ function App() {
   const productToastTimer = useRef(null);
   const showProductToast = (message, kind = "success") => {
     clearTimeout(productToastTimer.current);
-    setProductToast({ message, kind, id: Date.now() });
+    setProductToast({ message, kind });
     productToastTimer.current = setTimeout(() => setProductToast(null), kind === "error" ? 4500 : 3000);
-  };
-  const pauseProductToast = () => clearTimeout(productToastTimer.current);
-  const resumeProductToast = () => {
-    clearTimeout(productToastTimer.current);
-    productToastTimer.current = setTimeout(() => setProductToast(null), 3000);
   };
   useEffect(() => () => clearTimeout(productToastTimer.current), []);
   const [managePw, setManagePw] = useState(DEFAULT_PW);
@@ -5937,6 +5923,7 @@ function App() {
     setFormData(b);
     setEditProduct(null);
     setShowSaveReview(false);
+    setFormModalOffset({ x: 0, y: 0 });
     setShowForm(true);
   };
   const openEdit = p => {
@@ -5946,6 +5933,7 @@ function App() {
     });
     setEditProduct(p._id);
     setShowSaveReview(false);
+    setFormModalOffset({ x: 0, y: 0 });
     setShowForm(true);
   };
   const saveForm = () => {
@@ -6326,10 +6314,13 @@ function App() {
   /*#__PURE__*/React.createElement("div", { className: "save-review-actions" },
     /*#__PURE__*/React.createElement("button", { className: "btn btn-secondary", type: "button", disabled: saving, onClick: () => setShowSaveReview(false) }, "다시 수정"),
     /*#__PURE__*/React.createElement("button", { className: "btn btn-primary", type: "button", disabled: saving, onClick: confirmSaveForm }, saving ? "저장 중..." : editProduct ? "확인 후 수정" : "확인 후 등록")
-  ))), productToast && /*#__PURE__*/React.createElement(DraggableProductToast, {
-    key: productToast.id, toast: productToast,
-    onDragStart: pauseProductToast, onDragEnd: resumeProductToast
-  }), showPwModal && /*#__PURE__*/React.createElement("div", {
+  ))), productToast && /*#__PURE__*/React.createElement("div", {
+    className: `product-mini-toast ${productToast.kind === "error" ? "error" : ""}`,
+    role: productToast.kind === "error" ? "alert" : "status"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "product-mini-toast-icon",
+    "aria-hidden": true
+  }, productToast.kind === "error" ? "!" : "✓"), productToast.message), showPwModal && /*#__PURE__*/React.createElement("div", {
     className: "lock-overlay",
     onClick: () => setShowPwModal(false)
   }, /*#__PURE__*/React.createElement("div", {
@@ -6997,9 +6988,14 @@ function App() {
     onClick: () => setShowForm(false)
   }, /*#__PURE__*/React.createElement("div", {
     className: "modal",
+    style: { transform: `translate(${formModalOffset.x}px, ${formModalOffset.y}px)` },
     onClick: e => e.stopPropagation()
   }, /*#__PURE__*/React.createElement("div", {
-    className: "modal-header"
+    className: "modal-header product-form-drag-handle",
+    onPointerDown: startFormModalDrag,
+    onPointerMove: moveFormModalDrag,
+    onPointerUp: endFormModalDrag,
+    onPointerCancel: endFormModalDrag
   }, /*#__PURE__*/React.createElement("div", {
     className: "modal-title"
   }, editProduct ? "제품 수정" : "새 제품 추가"), /*#__PURE__*/React.createElement("button", {
